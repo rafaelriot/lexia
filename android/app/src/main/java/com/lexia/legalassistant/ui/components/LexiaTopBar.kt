@@ -232,21 +232,11 @@ fun LexiaTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Emblem Box
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(LexiaPrimary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "L",
-                            color = LexiaOnPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
-                        )
-                    }
+                    // Emblema oficial LexIA
+                    LexiaLogoMark(
+                        size = 34.dp,
+                        cornerRadius = 9.dp
+                    )
 
                     Column {
                         Row(

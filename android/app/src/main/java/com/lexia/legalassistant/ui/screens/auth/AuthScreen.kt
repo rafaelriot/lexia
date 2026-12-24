@@ -29,6 +29,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.lexia.legalassistant.data.repository.AuthRepository
+import com.lexia.legalassistant.ui.components.LexiaLogoMark
 import com.lexia.legalassistant.ui.theme.*
 
 @Composable
@@ -199,37 +200,16 @@ fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // Brand Emblem Solemn Identity
+        // Emblema oficial LexIA
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = LexiaPrimary,
-            modifier = Modifier.size(76.dp),
-            shadowElevation = 6.dp
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.size(84.dp),
+            shadowElevation = 8.dp
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.Balance,
-                    contentDescription = null,
-                    tint = LexiaOnPrimary,
-                    modifier = Modifier.size(40.dp)
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(4.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(LexiaSecondaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = LexiaOnSecondaryContainer,
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-            }
+            LexiaLogoMark(
+                size = 84.dp,
+                cornerRadius = 22.dp
+            )
         }
 
         Spacer(modifier = Modifier.height(18.dp))
