@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lexia.legalassistant.data.repository.AiModelRepository
+import com.lexia.legalassistant.data.repository.AuthRepository
+import com.lexia.legalassistant.data.repository.TelemetryRepository
 import com.lexia.legalassistant.navigation.LegalNavigationSession
 import com.lexia.legalassistant.ui.components.HighlightedText
 import com.lexia.legalassistant.ui.screens.search.SearchAiModelDialog
@@ -452,7 +454,21 @@ fun ArticleReaderScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilledTonalButton(
-                    onClick = { readerViewModel.toggleSummary(currentAiModel) },
+                    onClick = {
+                        readerViewModel.toggleSummary(currentAiModel)
+                        article?.let { art ->
+                            TelemetryRepository.trackConsultation(
+                                userId = AuthRepository.currentUser.value?.id ?: "guest",
+                                eventType = "explain_article",
+                                lawId = art.lawId,
+                                articleId = art.id,
+                                queryText = uiState.query.ifBlank { art.articleNumber },
+                                searchMode = if (currentAiModel.isOfflineCapable) "LOCAL" else "AI",
+                                aiModel = currentAiModel.name,
+                                isVoice = false
+                            )
+                        }
+                    },
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier
@@ -509,6 +525,16 @@ fun ArticleReaderScreen(
             onDismiss = { showPrintSheet = false },
             onSelect = { content ->
                 showPrintSheet = false
+                TelemetryRepository.trackConsultation(
+                    userId = AuthRepository.currentUser.value?.id ?: "guest",
+                    eventType = "print",
+                    lawId = article.lawId,
+                    articleId = article.id,
+                    queryText = uiState.query.ifBlank { article.articleNumber },
+                    searchMode = content.name,
+                    aiModel = uiState.summary?.modelLabel ?: "",
+                    isVoice = false
+                )
                 when (content) {
                     ArticlePrintHelper.PrintContent.ARTICLE -> {
                         ArticlePrintHelper.print(

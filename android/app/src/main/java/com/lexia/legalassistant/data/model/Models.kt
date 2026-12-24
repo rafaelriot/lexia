@@ -121,7 +121,8 @@ data class ConsultationSession(
     val lastQueryText: String = "",
     val aiAnswerExcerpt: String = "",
     val isVoice: Boolean = false,
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val messages: List<RagMessage> = emptyList()
 )
 
 data class LawSyncStatus(

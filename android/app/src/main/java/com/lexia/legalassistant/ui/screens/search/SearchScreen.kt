@@ -87,6 +87,7 @@ import com.lexia.legalassistant.data.repository.AiModelRepository
 import com.lexia.legalassistant.data.repository.AuthRepository
 import com.lexia.legalassistant.data.repository.ConsultationHistoryRepository
 import com.lexia.legalassistant.data.repository.LegalArticlesRepository
+import com.lexia.legalassistant.data.repository.TelemetryRepository
 import com.lexia.legalassistant.navigation.LegalNavigationSession
 import com.lexia.legalassistant.ui.components.AiProviderSettingsCard
 import com.lexia.legalassistant.ui.components.HighlightedText
@@ -161,6 +162,16 @@ fun SearchScreen(
             groupName = null,
             isVoice = isVoice,
             userId = userId
+        )
+        TelemetryRepository.trackConsultation(
+            userId = userId,
+            eventType = if (uiState.mode == SearchMode.AI) "search_ai" else "search_local",
+            lawId = hit.article.lawId,
+            articleId = hit.article.id,
+            queryText = uiState.query.ifBlank { hit.article.articleNumber },
+            searchMode = uiState.mode.name,
+            aiModel = if (uiState.mode == SearchMode.AI) currentAiModel.name else "Local",
+            isVoice = isVoice
         )
         LegalNavigationSession.selectArticle(hit.article.lawId, hit.article.id)
         onOpenArticle(hit.article.id, uiState.query.trim())

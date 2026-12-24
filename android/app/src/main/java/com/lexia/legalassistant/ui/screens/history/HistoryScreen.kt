@@ -20,12 +20,13 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lexia.legalassistant.data.model.ConsultationSession
 import com.lexia.legalassistant.data.repository.ConsultationHistoryRepository
 import com.lexia.legalassistant.ui.theme.*
 
 @Composable
 fun HistoryScreen(
-    onSelectSession: (lawId: String, articleId: String?, groupName: String?) -> Unit = { _, _, _ -> }
+    onSelectSession: (ConsultationSession) -> Unit = {}
 ) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
@@ -157,7 +158,7 @@ fun HistoryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                onSelectSession(session.lawId, session.articleId, session.groupName)
+                                onSelectSession(session)
                             }
                     ) {
                         Column(
@@ -228,7 +229,7 @@ fun HistoryScreen(
                                     }
 
                                     IconButton(
-                                        onClick = { ConsultationHistoryRepository.deleteSession(context, session.id) },
+                                        onClick = { ConsultationHistoryRepository.deleteSession(context, session.id, activeUserId) },
                                         modifier = Modifier.size(24.dp)
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = "Eliminar", tint = LexiaOutline, modifier = Modifier.size(14.dp))
@@ -286,9 +287,10 @@ fun HistoryScreen(
                                     color = LexiaSecondary
                                 )
                                 Text(
-                                    text = "${session.queriesCount} consultas · ${session.chunksCount} chunks FAISS",
+                                    text = "${session.queriesCount} ${if (session.queriesCount == 1) "mensaje" else "mensajes"} · Tocar para continuar chat",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = LexiaSecondary
+                                    color = LexiaPrimary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }

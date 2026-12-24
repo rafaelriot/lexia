@@ -126,20 +126,14 @@ fun LexiaNavHost(
 
         composable(Screen.History.route) {
             HistoryScreen(
-                onSelectSession = { lawId, articleId, groupName ->
-                    LegalNavigationSession.selectSession(lawId, articleId, groupName)
-                    if (!articleId.isNullOrBlank()) {
-                        navController.navigate(Screen.Reader.build(articleId, "")) {
-                            launchSingleTop = true
+                onSelectSession = { session ->
+                    LegalNavigationSession.openHistorySession(session)
+                    navController.navigate(Screen.Chat.route) {
+                        popUpTo(navController.graph.startDestinationId) {
+                            saveState = true
                         }
-                    } else {
-                        navController.navigate(Screen.Chat.route) {
-                            popUpTo(navController.graph.startDestinationId) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        launchSingleTop = true
+                        restoreState = true
                     }
                 }
             )

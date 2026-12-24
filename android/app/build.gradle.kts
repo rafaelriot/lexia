@@ -13,6 +13,8 @@ val localProps = Properties().apply {
 }
 val defaultGeminiKey: String = localProps.getProperty("GEMINI_API_KEY", "")
 val defaultGroqKey: String = localProps.getProperty("GROQ_API_KEY", "")
+val supabaseUrl: String = localProps.getProperty("SUPABASE_URL", "")
+val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY", "")
 
 android {
     namespace = "com.lexia.legalassistant"
@@ -33,6 +35,8 @@ android {
 
         buildConfigField("String", "DEFAULT_GEMINI_KEY", "\"$defaultGeminiKey\"")
         buildConfigField("String", "DEFAULT_GROQ_KEY", "\"$defaultGroqKey\"")
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
     }
 
     buildTypes {

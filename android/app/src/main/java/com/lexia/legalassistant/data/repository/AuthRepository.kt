@@ -5,11 +5,15 @@ import android.content.SharedPreferences
 import com.lexia.legalassistant.data.model.AuthProvider
 import com.lexia.legalassistant.data.model.AuthUser
 import com.lexia.legalassistant.data.model.LicenseTier
+import com.lexia.legalassistant.data.model.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.security.MessageDigest
 
 object AuthRepository {
+
+    const val ADMIN_EMAIL = "rafael.riot.o@gmail.com"
 
     private const val PREFS_NAME = "lexia_auth_prefs"
     private const val KEY_IS_LOGGED = "key_is_logged"
@@ -20,6 +24,18 @@ object AuthRepository {
     private const val KEY_TIER = "key_tier"
     private const val KEY_CEDULA = "key_cedula"
     private const val KEY_PHOTO_URL = "key_photo_url"
+    private const val KEY_ROLE = "key_role"
+
+    /** Genera un identificador estable a partir del correo para que cada usuario conserve su historial. */
+    fun stableUserId(email: String): String {
+        val clean = email.trim().lowercase()
+        val digest = MessageDigest.getInstance("SHA-256").digest(clean.toByteArray(Charsets.UTF_8))
+        val hex = digest.take(8).joinToString("") { "%02x".format(it) }
+        return "usr_$hex"
+    }
+
+    fun resolveRole(email: String): UserRole =
+        if (email.trim().equals(ADMIN_EMAIL, ignoreCase = true)) UserRole.ADMIN else UserRole.USER
 
     private var prefs: SharedPreferences? = null
 
@@ -46,6 +62,8 @@ object AuthRepository {
             val tier = try { LicenseTier.valueOf(tierStr!!) } catch (e: Exception) { LicenseTier.PROFESIONAL_FAISS }
             val cedula = p.getString(KEY_CEDULA, null)
             val photoUrl = p.getString(KEY_PHOTO_URL, null)
+            val roleStr = p.getString(KEY_ROLE, null)
+            val role = roleStr?.let { runCatching { UserRole.valueOf(it) }.getOrNull() } ?: resolveRole(email)
 
             _currentUser.value = AuthUser(
                 id = id,
@@ -55,7 +73,8 @@ object AuthRepository {
                 authProvider = provider,
                 licenseTier = tier,
                 cedulaProfesional = cedula,
-                isLoggedIn = true
+                isLoggedIn = true,
+                role = role
             )
         } else {
             // Default: no session active yet
@@ -156,9 +175,10 @@ object AuthRepository {
         cedula: String?,
         contract: com.lexia.legalassistant.data.model.UserAiContract
     ): AuthUser {
+        val cleanEmail = email.trim().lowercase()
         val user = AuthUser(
-            id = "user_${email.hashCode()}",
-            email = email,
+            id = stableUserId(cleanEmail),
+            email = cleanEmail,
             displayName = name.ifBlank { contract.fullName },
             cedulaProfesional = cedula,
             authProvider = AuthProvider.CREDENTIALS,
@@ -169,24 +189,27 @@ object AuthRepository {
             },
             isLoggedIn = true,
             token = contract.licenseToken,
-            contractedAiEngines = contract.contractedEngines
+            contractedAiEngines = contract.contractedEngines,
+            role = resolveRole(cleanEmail)
         )
         saveUser(user)
         return user
     }
 
     fun loginWithGoogle(email: String, displayName: String, idToken: String? = null, photoUrl: String? = null): AuthUser {
-        val contract = checkEmailAiContract(email)
+        val cleanEmail = email.trim().lowercase()
+        val contract = checkEmailAiContract(cleanEmail)
         val user = AuthUser(
-            id = "google_${email.hashCode()}",
-            email = email,
-            displayName = displayName.ifBlank { email.substringBefore("@") },
+            id = stableUserId(cleanEmail),
+            email = cleanEmail,
+            displayName = displayName.ifBlank { cleanEmail.substringBefore("@") },
             photoUrl = photoUrl,
             authProvider = AuthProvider.GOOGLE,
-            licenseTier = LicenseTier.PROFESIONAL_FAISS,
+            licenseTier = if (resolveRole(cleanEmail) == UserRole.ADMIN) LicenseTier.PODER_JUDICIAL else LicenseTier.PROFESIONAL_FAISS,
             isLoggedIn = true,
             token = idToken ?: contract.licenseToken,
-            contractedAiEngines = contract.contractedEngines.ifEmpty { listOf(com.lexia.legalassistant.data.model.AiEngineType.GEMINI_FLASH, com.lexia.legalassistant.data.model.AiEngineType.OFFLINE_FAISS) }
+            contractedAiEngines = contract.contractedEngines.ifEmpty { listOf(com.lexia.legalassistant.data.model.AiEngineType.GEMINI_FLASH, com.lexia.legalassistant.data.model.AiEngineType.OFFLINE_FAISS) },
+            role = resolveRole(cleanEmail)
         )
         saveUser(user)
         return user
@@ -241,9 +264,8 @@ object AuthRepository {
         matricula: String
     ): AuthUser {
         val cleanEmail = email.trim().lowercase()
-        val studentId = "student_${cleanEmail.hashCode().toString().replace("-", "s")}_${System.currentTimeMillis() % 10000}"
         val user = AuthUser(
-            id = studentId,
+            id = stableUserId(cleanEmail),
             email = cleanEmail,
             displayName = fullName.trim().ifBlank { "Estudiante UNAM ($matricula)" },
             cedulaProfesional = matricula,
@@ -254,7 +276,8 @@ object AuthRepository {
             contractedAiEngines = listOf(
                 com.lexia.legalassistant.data.model.AiEngineType.GEMINI_FLASH,
                 com.lexia.legalassistant.data.model.AiEngineType.OFFLINE_FAISS
-            )
+            ),
+            role = resolveRole(cleanEmail)
         )
         saveUser(user)
         return user
@@ -297,7 +320,9 @@ object AuthRepository {
             putString(KEY_PROVIDER, user.authProvider.name)
             putString(KEY_TIER, user.licenseTier.name)
             putString(KEY_CEDULA, user.cedulaProfesional)
+            putString(KEY_ROLE, user.role.name)
             apply()
         }
+        TelemetryRepository.syncUser(user)
     }
 }

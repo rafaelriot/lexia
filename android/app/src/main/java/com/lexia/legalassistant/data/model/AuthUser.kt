@@ -6,6 +6,11 @@ enum class AuthProvider {
     GUEST
 }
 
+enum class UserRole {
+    USER,
+    ADMIN
+}
+
 enum class LicenseTier(val displayName: String, val badge: String, val dailyQueries: Int) {
     ESTUDIANTE_GRATUITO("Estudiante / Básico", "10 consultas/día", 10),
     PROFESIONAL_FAISS("Abogado / FAISS RAG", "Ilimitado", 9999),
@@ -33,5 +38,9 @@ data class AuthUser(
     val licenseTier: LicenseTier = LicenseTier.PROFESIONAL_FAISS,
     val isLoggedIn: Boolean = true,
     val token: String? = null,
-    val contractedAiEngines: List<AiEngineType> = listOf(AiEngineType.OFFLINE_FAISS, AiEngineType.GEMINI_FLASH)
-)
+    val contractedAiEngines: List<AiEngineType> = listOf(AiEngineType.OFFLINE_FAISS, AiEngineType.GEMINI_FLASH),
+    val role: UserRole = UserRole.USER,
+    val isActive: Boolean = true
+) {
+    val isAdmin: Boolean get() = role == UserRole.ADMIN
+}

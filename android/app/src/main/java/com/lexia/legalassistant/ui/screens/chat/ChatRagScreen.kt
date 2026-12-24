@@ -239,12 +239,32 @@ fun ChatRagScreen(
     // Messages feed provided by ChatViewModel: retained across configuration changes
     val messages by chatViewModel.messages.collectAsState()
 
-    // Reactive sync effect with LegalNavigationSession
+    // Aislamiento estricto por usuario: limpia el chat en memoria si cambia de cuenta
+    val activeUserId = currentUser?.id ?: "guest"
+    LaunchedEffect(activeUserId) {
+        ConsultationHistoryRepository.init(context)
+        chatViewModel.syncActiveUser(activeUserId)
+    }
+
+    // Reactive sync effect with LegalNavigationSession (incluye reanudación desde Historial)
     LaunchedEffect(navSessionState.updateTimestamp) {
         if (navSessionState.updateTimestamp > 0) {
             selectedLawId = navSessionState.lawId
             selectedArticleId = navSessionState.articleId
             selectedGroupName = navSessionState.groupName
+            val targetSessionId = navSessionState.sessionId
+            if (!targetSessionId.isNullOrBlank()) {
+                ConsultationHistoryRepository.init(context)
+                val restored = ConsultationHistoryRepository.getSessionById(targetSessionId, activeUserId)
+                if (restored != null) {
+                    chatViewModel.loadSession(restored)
+                    selectedTab = 0
+                    if (restored.messages.isNotEmpty()) {
+                        listState.animateScrollToItem(restored.messages.size - 1)
+                    }
+                }
+                com.lexia.legalassistant.navigation.LegalNavigationSession.clearPendingSessionId()
+            }
         }
     }
 
@@ -430,6 +450,23 @@ fun ChatRagScreen(
                                 color = LexiaSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (messages.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                chatViewModel.startNewConversation()
+                                Toast.makeText(context, "Nueva conversación iniciada", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AddComment,
+                                contentDescription = "Nueva conversación",
+                                tint = LexiaPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

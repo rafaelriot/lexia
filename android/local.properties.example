@@ -7,3 +7,7 @@ sdk.dir=C\:\\Users\\USER\\AppData\\Local\\Android\\Sdk
 # LLM Providers API Keys (Optional; if empty, user can configure them in the Profile screen in-app)
 GEMINI_API_KEY=
 GROQ_API_KEY=
+
+# Supabase (panel web de administración y analítica)
+SUPABASE_URL=https://TU-PROYECTO.supabase.co
+SUPABASE_ANON_KEY=TU_SUPABASE_ANON_KEY
