@@ -3,25 +3,27 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LexIA Admin · Administración y Análisis</title>
+    <title>LexIA · Panel de Administración</title>
     <link rel="icon" type="image/png" href="../shared/lexia-favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="admin.css" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <script src="config.js"></script>
 </head>
 <body>
 
-    <!-- PANTALLA DE ACCESO EXCLUSIVO PARA EL ADMINISTRADOR -->
+    <!-- ACCESO EXCLUSIVO PARA EL ADMINISTRADOR -->
     <section id="login-screen" class="login-screen">
         <div class="login-card">
             <div class="login-brand">
                 <img src="../shared/lexia-logo.png" alt="LexIA" />
                 <div>
                     <h1>LexIA Admin</h1>
-                    <p>Panel exclusivo del administrador</p>
+                    <p>Acceso restringido a administración</p>
                 </div>
             </div>
 
@@ -29,111 +31,212 @@
 
             <form id="login-form">
                 <div class="field">
-                    <label for="login-email">Correo del administrador</label>
+                    <label for="login-email">Correo electrónico</label>
                     <input id="login-email" type="email" value="rafael.riot.o@gmail.com" required autocomplete="username" />
                 </div>
                 <div class="field">
                     <label for="login-password">Contraseña</label>
-                    <input id="login-password" type="password" placeholder="••••••••" required autocomplete="current-password" />
+                    <input id="login-password" type="password" placeholder="Ingresa tu contraseña" required autocomplete="current-password" />
                 </div>
-                <button id="login-btn" type="submit" class="btn btn-primary btn-full">Iniciar sesión como Administrador</button>
+                <button id="login-btn" type="submit" class="btn btn-primary btn-full">Iniciar sesión</button>
             </form>
 
             <details id="login-conn-details" class="conn-box">
-                <summary>⚙️ Configurar conexión Supabase</summary>
+                <summary>Configuración de servidor Supabase</summary>
                 <div class="field">
-                    <label for="cfg-url-login">Supabase Project URL</label>
+                    <label for="cfg-url-login">Project URL</label>
                     <input id="cfg-url-login" type="url" placeholder="https://tu-proyecto.supabase.co" />
                 </div>
                 <div class="field">
-                    <label for="cfg-key-login">Supabase Anon Key</label>
-                    <input id="cfg-key-login" type="password" placeholder="eyJhbGci..." />
+                    <label for="cfg-key-login">Publishable / Anon Key</label>
+                    <input id="cfg-key-login" type="password" placeholder="sb_publishable_..." />
                 </div>
-                <button id="save-conn-login" type="button" class="btn btn-outline btn-full btn-sm">Guardar conexión en este navegador</button>
+                <button id="save-conn-login" type="button" class="btn btn-outline btn-full btn-sm">Guardar conexión</button>
             </details>
         </div>
     </section>
 
-    <!-- PANEL DE ADMINISTRACIÓN CON MENÚ LATERAL -->
+    <!-- PANEL PRINCIPAL CON MENÚ LATERAL -->
     <div id="app-shell" class="app-shell hidden">
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
         <aside id="sidebar" class="sidebar">
             <div class="sidebar-header">
                 <img src="../shared/lexia-logo.png" alt="LexIA" />
-                <div>
+                <div class="sidebar-brand-text">
                     <div class="sidebar-title">LexIA</div>
-                    <div class="sidebar-sub">Administrador</div>
+                    <div class="sidebar-sub">Consola de administración</div>
                 </div>
             </div>
 
             <nav class="sidebar-nav">
-                <button class="nav-btn active" data-view="dashboard">📊 Resumen General</button>
-                <button class="nav-btn" data-view="analytics">🔎 Análisis de Interés</button>
-                <button class="nav-btn" data-view="consultations">💬 Todas las Consultas</button>
-                <button class="nav-btn" data-view="users">👥 Usuarios Registrados</button>
-                <button class="nav-btn" data-view="settings">⚙️ Configuración</button>
+                <div class="nav-section">General</div>
+                <button class="nav-btn active" data-view="dashboard">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Resumen</span>
+                </button>
+                <button class="nav-btn" data-view="analytics">
+                    <i data-lucide="bar-chart-3"></i>
+                    <span>Análisis de interés</span>
+                </button>
+
+                <div class="nav-section">Operación</div>
+                <button class="nav-btn" data-view="consultations">
+                    <i data-lucide="messages-square"></i>
+                    <span>Todas las consultas</span>
+                </button>
+                <button class="nav-btn" data-view="users">
+                    <i data-lucide="users"></i>
+                    <span>Usuarios registrados</span>
+                </button>
+
+                <div class="nav-section">Sistema</div>
+                <button class="nav-btn" data-view="settings">
+                    <i data-lucide="settings"></i>
+                    <span>Configuración</span>
+                </button>
             </nav>
 
             <div class="sidebar-footer">
-                <div>Sesión activa:</div>
-                <div id="admin-email-label" class="admin-email-tag">rafael.riot.o@gmail.com</div>
-                <button id="logout-btn" class="btn btn-outline btn-sm btn-full">Cerrar sesión</button>
+                <div class="admin-profile-row">
+                    <div id="admin-avatar" class="avatar-circle">RO</div>
+                    <div class="admin-profile-meta">
+                        <div class="admin-role-tag">Administrador</div>
+                        <div id="admin-email-label" class="admin-email-tag">rafael.riot.o@gmail.com</div>
+                    </div>
+                </div>
+                <button id="logout-btn" class="btn btn-outline btn-sm btn-full">
+                    <i data-lucide="log-out"></i>
+                    <span>Cerrar sesión</span>
+                </button>
             </div>
         </aside>
 
         <div class="main-area">
             <header class="topbar">
                 <div class="topbar-left">
-                    <button id="menu-toggle" class="menu-toggle" aria-label="Menú">☰</button>
-                    <h2 id="page-heading" class="page-heading">Resumen General</h2>
+                    <button id="menu-toggle" class="menu-toggle" aria-label="Abrir menú">
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <div class="breadcrumb">
+                        <span>LexIA</span>
+                        <span>/</span>
+                        <strong id="page-heading">Resumen</strong>
+                    </div>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <span id="last-sync-label" style="font-size:12px;color:var(--muted);"></span>
-                    <button id="refresh-btn" class="btn btn-outline btn-sm">↻ Actualizar</button>
+
+                <div class="topbar-right">
+                    <span id="last-sync-label" class="sync-stamp"></span>
+                    <button id="theme-toggle" class="btn btn-outline btn-sm" title="Cambiar tema">
+                        <i data-lucide="moon"></i>
+                    </button>
+                    <button id="refresh-btn" class="btn btn-outline btn-sm">
+                        <i data-lucide="refresh-cw"></i>
+                        <span>Actualizar</span>
+                    </button>
                 </div>
             </header>
 
             <main class="content">
                 <div id="global-alert" class="alert hidden"></div>
 
-                <!-- 1. PÁGINA: RESUMEN GENERAL -->
+                <!-- 1. RESUMEN -->
                 <section id="view-dashboard" class="page-view">
+                    <div class="page-header-row">
+                        <div>
+                            <h1 class="page-title">Resumen general</h1>
+                            <p class="page-subtitle">Actividad en tiempo real de usuarios y consultas en la aplicación.</p>
+                        </div>
+                        <div class="segmented" id="range-selector">
+                            <button class="seg-btn" data-days="7">7 días</button>
+                            <button class="seg-btn active" data-days="14">14 días</button>
+                            <button class="seg-btn" data-days="30">30 días</button>
+                        </div>
+                    </div>
+
                     <div class="kpi-grid">
                         <div class="kpi-card">
-                            <div class="kpi-label">Total de Consultas</div>
-                            <div id="kpi-total-queries" class="kpi-value">0</div>
-                            <div id="kpi-today-queries" class="kpi-sub">0 hoy</div>
-                        </div>
-                        <div class="kpi-card">
-                            <div class="kpi-label">Usuarios Registrados</div>
-                            <div id="kpi-total-users" class="kpi-value">0</div>
-                            <div id="kpi-active-users" class="kpi-sub">0 activos (7d)</div>
-                        </div>
-                        <div class="kpi-card">
-                            <div class="kpi-label">Uso con IA vs Sin IA</div>
-                            <div id="kpi-ai-ratio" class="kpi-value">0%</div>
-                            <div id="kpi-ai-detail" class="kpi-sub">0 con IA · 0 sin IA</div>
-                        </div>
-                        <div class="kpi-card">
-                            <div class="kpi-label">Consultas por Voz</div>
-                            <div id="kpi-voice-ratio" class="kpi-value">0%</div>
-                            <div id="kpi-voice-detail" class="kpi-sub">0 por voz</div>
-                        </div>
-                    </div>
-
-                    <div class="panel" style="margin-top:16px;">
-                        <div class="panel-head">
-                            <div>
-                                <div class="panel-title">Actividad de los últimos 14 días</div>
-                                <div class="panel-sub">Total de consultas y búsquedas por día</div>
+                            <div class="kpi-top">
+                                <span class="kpi-label">Total de consultas</span>
+                                <span class="kpi-icon"><i data-lucide="search"></i></span>
+                            </div>
+                            <div id="kpi-total-queries" class="kpi-value num">0</div>
+                            <div class="kpi-foot">
+                                <span id="kpi-today-queries" class="delta-pill positive">0 hoy</span>
+                                <span>acumulado histórico</span>
                             </div>
                         </div>
-                        <div id="daily-chart" class="daily-chart"></div>
+
+                        <div class="kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-label">Usuarios registrados</span>
+                                <span class="kpi-icon"><i data-lucide="users"></i></span>
+                            </div>
+                            <div id="kpi-total-users" class="kpi-value num">0</div>
+                            <div class="kpi-foot">
+                                <span id="kpi-active-users" class="delta-pill">0 activos (7d)</span>
+                            </div>
+                        </div>
+
+                        <div class="kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-label">Consultas con IA</span>
+                                <span class="kpi-icon"><i data-lucide="sparkles"></i></span>
+                            </div>
+                            <div id="kpi-ai-ratio" class="kpi-value num">0%</div>
+                            <div class="kpi-foot">
+                                <span id="kpi-ai-detail">0 con IA · 0 sin IA</span>
+                            </div>
+                        </div>
+
+                        <div class="kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-label">Dictado por voz</span>
+                                <span class="kpi-icon"><i data-lucide="mic"></i></span>
+                            </div>
+                            <div id="kpi-voice-ratio" class="kpi-value num">0%</div>
+                            <div class="kpi-foot">
+                                <span id="kpi-voice-detail">0 consultas dictadas</span>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="panel" style="margin-top:16px;">
+                    <div class="grid-charts">
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div>
+                                    <div class="panel-title">Evolución de consultas</div>
+                                    <div id="daily-chart-sub" class="panel-sub">Volumen diario en los últimos 14 días</div>
+                                </div>
+                            </div>
+                            <div class="chart-box">
+                                <canvas id="daily-line-chart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div>
+                                    <div class="panel-title">Distribución por modo</div>
+                                    <div class="panel-sub">Búsqueda local vs asistida por IA</div>
+                                </div>
+                            </div>
+                            <div class="chart-box">
+                                <canvas id="mode-doughnut-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel">
                         <div class="panel-head">
-                            <div class="panel-title">Últimas consultas registradas</div>
-                            <button class="btn btn-outline btn-sm" onclick="window.switchAdminView('consultations')">Ver todas →</button>
+                            <div>
+                                <div class="panel-title">Actividad reciente</div>
+                                <div class="panel-sub">Últimas 8 consultas registradas por los usuarios</div>
+                            </div>
+                            <button class="btn btn-outline btn-sm" onclick="window.switchAdminView('consultations')">
+                                <span>Ver todas</span>
+                                <i data-lucide="arrow-right"></i>
+                            </button>
                         </div>
                         <div class="table-wrap">
                             <table>
@@ -143,7 +246,7 @@
                                         <th>Usuario</th>
                                         <th>Libro</th>
                                         <th>Consulta</th>
-                                        <th>Modo</th>
+                                        <th>Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody id="recent-consultations-body"></tbody>
@@ -152,14 +255,21 @@
                     </div>
                 </section>
 
-                <!-- 2. PÁGINA: ANÁLISIS DE INTERÉS (QUÉ BUSCAN MÁS LOS USUARIOS) -->
+                <!-- 2. ANÁLISIS DE INTERÉS -->
                 <section id="view-analytics" class="page-view hidden">
+                    <div class="page-header-row">
+                        <div>
+                            <h1 class="page-title">Análisis de interés</h1>
+                            <p class="page-subtitle">Descubre qué códigos, artículos y temas buscan más los usuarios para priorizar mejoras.</p>
+                        </div>
+                    </div>
+
                     <div class="grid-2">
                         <div class="panel">
                             <div class="panel-head">
                                 <div>
                                     <div class="panel-title">Libros más consultados</div>
-                                    <div class="panel-sub">Prioriza mejoras y reformas en los códigos con mayor demanda</div>
+                                    <div class="panel-sub">Demanda por código o ley</div>
                                 </div>
                             </div>
                             <div id="chart-top-laws" class="bar-list"></div>
@@ -169,29 +279,29 @@
                             <div class="panel-head">
                                 <div>
                                     <div class="panel-title">Artículos más buscados</div>
-                                    <div class="panel-sub">Preceptos con mayor número de aperturas y preguntas</div>
+                                    <div class="panel-sub">Preceptos con mayor número de consultas</div>
                                 </div>
                             </div>
                             <div id="chart-top-articles" class="bar-list"></div>
                         </div>
                     </div>
 
-                    <div class="panel" style="margin-top:16px;">
+                    <div class="panel">
                         <div class="panel-head">
                             <div>
-                                <div class="panel-title">Temas y palabras que más buscan los usuarios</div>
-                                <div class="panel-sub">Extraído de todas las búsquedas y preguntas para detectar qué les interesa</div>
+                                <div class="panel-title">Temas y palabras más buscadas</div>
+                                <div class="panel-sub">Frecuencia real extraída de las consultas escritas y dictadas</div>
                             </div>
                         </div>
                         <div id="top-terms-cloud" class="chip-cloud"></div>
                     </div>
 
-                    <div class="grid-2" style="margin-top:16px;">
+                    <div class="grid-2">
                         <div class="panel">
                             <div class="panel-head">
                                 <div>
-                                    <div class="panel-title">Funciones más usadas</div>
-                                    <div class="panel-sub">Búsqueda sin IA, búsqueda con IA, Chat, Explícamelo e Impresión</div>
+                                    <div class="panel-title">Funciones más utilizadas</div>
+                                    <div class="panel-sub">Búsqueda, Chat, Explícamelo e Impresión</div>
                                 </div>
                             </div>
                             <div id="chart-event-types" class="bar-list"></div>
@@ -200,8 +310,8 @@
                         <div class="panel">
                             <div class="panel-head">
                                 <div>
-                                    <div class="panel-title">Modelos de IA preferidos</div>
-                                    <div class="panel-sub">Distribución por motor seleccionado</div>
+                                    <div class="panel-title">Modelos de IA elegidos</div>
+                                    <div class="panel-sub">Preferencia de motor por los usuarios</div>
                                 </div>
                             </div>
                             <div id="chart-ai-models" class="bar-list"></div>
@@ -209,19 +319,25 @@
                     </div>
                 </section>
 
-                <!-- 3. PÁGINA: TODAS LAS CONSULTAS -->
+                <!-- 3. TODAS LAS CONSULTAS -->
                 <section id="view-consultations" class="page-view hidden">
-                    <div class="panel">
-                        <div class="panel-head">
-                            <div>
-                                <div class="panel-title">Historial Global de Consultas (<span id="consultations-count">0</span>)</div>
-                                <div class="panel-sub">Todas las búsquedas, preguntas al chat, explicaciones e impresiones</div>
-                            </div>
-                            <button id="export-csv-btn" class="btn btn-outline btn-sm">⬇ Exportar CSV</button>
+                    <div class="page-header-row">
+                        <div>
+                            <h1 class="page-title">Todas las consultas</h1>
+                            <p class="page-subtitle">Registro detallado (<span id="consultations-count" class="num">0</span> resultados visibles)</p>
                         </div>
+                        <button id="export-csv-btn" class="btn btn-outline btn-sm">
+                            <i data-lucide="download"></i>
+                            <span>Exportar CSV</span>
+                        </button>
+                    </div>
 
+                    <div class="panel">
                         <div class="toolbar">
-                            <input id="filter-q-text" type="text" placeholder="Buscar por texto de pregunta, correo o artículo..." />
+                            <div class="search-wrap">
+                                <i data-lucide="search"></i>
+                                <input id="filter-q-text" type="text" placeholder="Filtrar por texto, correo, artículo o modelo..." />
+                            </div>
                             <select id="filter-q-law">
                                 <option value="">Todos los libros</option>
                                 <option value="cpeum">CPEUM</option>
@@ -253,7 +369,7 @@
                                         <th>Acción</th>
                                         <th>Libro / Art.</th>
                                         <th>Consulta</th>
-                                        <th>IA / Voz</th>
+                                        <th>Motor / Entrada</th>
                                     </tr>
                                 </thead>
                                 <tbody id="all-consultations-body"></tbody>
@@ -262,18 +378,21 @@
                     </div>
                 </section>
 
-                <!-- 4. PÁGINA: USUARIOS REGISTRADOS -->
+                <!-- 4. USUARIOS REGISTRADOS -->
                 <section id="view-users" class="page-view hidden">
-                    <div class="panel">
-                        <div class="panel-head">
-                            <div>
-                                <div class="panel-title">Usuarios Registrados (<span id="users-count">0</span>)</div>
-                                <div class="panel-sub">Administra cuentas, planes y revisa la actividad individual</div>
-                            </div>
+                    <div class="page-header-row">
+                        <div>
+                            <h1 class="page-title">Usuarios registrados</h1>
+                            <p class="page-subtitle">Administra planes, estados y actividad individual (<span id="users-count" class="num">0</span> usuarios)</p>
                         </div>
+                    </div>
 
+                    <div class="panel">
                         <div class="toolbar">
-                            <input id="filter-u-text" type="text" placeholder="Buscar usuario por nombre o correo..." />
+                            <div class="search-wrap">
+                                <i data-lucide="search"></i>
+                                <input id="filter-u-text" type="text" placeholder="Buscar por nombre, correo o cédula..." />
+                            </div>
                             <select id="filter-u-status">
                                 <option value="">Todos los estados</option>
                                 <option value="active">Activos</option>
@@ -300,23 +419,30 @@
                     </div>
                 </section>
 
-                <!-- 5. PÁGINA: CONFIGURACIÓN -->
+                <!-- 5. CONFIGURACIÓN -->
                 <section id="view-settings" class="page-view hidden">
-                    <div class="panel" style="max-width:640px;">
+                    <div class="page-header-row">
+                        <div>
+                            <h1 class="page-title">Configuración</h1>
+                            <p class="page-subtitle">Conexión del panel con el proyecto de Supabase.</p>
+                        </div>
+                    </div>
+
+                    <div class="panel" style="max-width:560px;">
                         <div class="panel-head">
                             <div>
-                                <div class="panel-title">Conexión con Supabase</div>
-                                <div class="panel-sub">Credenciales públicas del proyecto (protegido por RLS en servidor)</div>
+                                <div class="panel-title">Servidor Supabase</div>
+                                <div class="panel-sub">Los permisos de lectura están restringidos por RLS al administrador autenticado.</div>
                             </div>
                         </div>
 
                         <div class="field">
-                            <label for="cfg-url-panel">Supabase Project URL</label>
+                            <label for="cfg-url-panel">Project URL</label>
                             <input id="cfg-url-panel" type="url" placeholder="https://tu-proyecto.supabase.co" />
                         </div>
                         <div class="field">
-                            <label for="cfg-key-panel">Supabase Anon Key</label>
-                            <input id="cfg-key-panel" type="password" placeholder="eyJhbGci..." />
+                            <label for="cfg-key-panel">Publishable / Anon Key</label>
+                            <input id="cfg-key-panel" type="password" placeholder="sb_publishable_..." />
                         </div>
                         <button id="save-conn-panel" class="btn btn-primary">Guardar y reconectar</button>
                     </div>

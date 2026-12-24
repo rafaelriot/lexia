@@ -1,6 +1,7 @@
 (() => {
     const STORAGE_URL = 'lexia_supabase_url';
     const STORAGE_KEY = 'lexia_supabase_anon_key';
+    const STORAGE_THEME = 'lexia_admin_theme';
 
     const LAW_LABELS = {
         cpeum: 'CPEUM',
@@ -32,9 +33,34 @@
     let supabaseClient = null;
     let allUsers = [];
     let allConsultations = [];
+    let selectedDays = 14;
+    let dailyChart = null;
+    let modeChart = null;
 
     const $ = (id) => document.getElementById(id);
 
+    // ---------------- TEMA CLARO / OSCURO ----------------
+    function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem(STORAGE_THEME, theme);
+        const btn = $('theme-toggle');
+        if (btn) {
+            btn.innerHTML = `<i data-lucide="${theme === 'dark' ? 'sun' : 'moon'}"></i>`;
+            if (window.lucide) window.lucide.createIcons();
+        }
+        if (allConsultations.length || dailyChart || modeChart) {
+            renderDashboardCharts();
+        }
+    }
+
+    applyTheme(localStorage.getItem(STORAGE_THEME) || 'light');
+
+    $('theme-toggle').addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+    });
+
+    // ---------------- CONEXIÓN SUPABASE ----------------
     function getConn() {
         const cfg = window.LEXIA_ADMIN_CONFIG || {};
         const url = (localStorage.getItem(STORAGE_URL) || cfg.SUPABASE_URL || '').trim();
@@ -57,7 +83,7 @@
         if (!url || !key) {
             supabaseClient = null;
             $('login-conn-details').open = true;
-            showAlert('login-alert', 'warn', 'Configura primero la URL y Anon Key de tu proyecto gratuito en Supabase (ver supabase/README.md).');
+            showAlert('login-alert', 'warn', 'Configura la URL y clave pública de Supabase para conectar.');
             return false;
         }
         supabaseClient = window.supabase.createClient(url, key);
@@ -84,6 +110,12 @@
             .replace(/"/g, '&quot;');
     }
 
+    function initialsOf(nameOrEmail) {
+        const clean = String(nameOrEmail || 'U').trim();
+        const parts = clean.split(/[\s.@]+/).filter(Boolean);
+        return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'U';
+    }
+
     function fmtDate(iso) {
         if (!iso) return '—';
         try {
@@ -95,20 +127,22 @@
         }
     }
 
-    // ---------------- AUTH & GUARDIA DE ADMINISTRADOR ----------------
-
+    // ---------------- AUTH ADMIN ----------------
     async function verifyAdminAndEnter(session) {
         if (!supabaseClient || !session) return false;
         const { data: isAdmin, error } = await supabaseClient.rpc('is_lexia_admin');
         if (error || !isAdmin) {
             await supabaseClient.auth.signOut();
-            showAlert('login-alert', 'error', 'Acceso denegado: solo el usuario administrador autorizado puede entrar a este panel.');
+            showAlert('login-alert', 'error', 'Acceso denegado: solo el usuario administrador puede acceder a esta consola.');
             return false;
         }
 
-        $('admin-email-label').textContent = session.user.email || getConn().adminEmail;
+        const email = session.user.email || getConn().adminEmail;
+        $('admin-email-label').textContent = email;
+        $('admin-avatar').textContent = initialsOf(email);
         $('login-screen').classList.add('hidden');
         $('app-shell').classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
         await loadAllData();
         return true;
     }
@@ -126,24 +160,19 @@
 
         try {
             const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-            if (error) {
-                showAlert('login-alert', 'error', `Error de acceso: ${error.message}`);
-            } else {
-                await verifyAdminAndEnter(data.session);
-            }
+            if (error) showAlert('login-alert', 'error', `Error de acceso: ${error.message}`);
+            else await verifyAdminAndEnter(data.session);
         } catch (err) {
             showAlert('login-alert', 'error', `Error de conexión: ${err.message}`);
         } finally {
             btn.disabled = false;
-            btn.textContent = 'Iniciar sesión como Administrador';
+            btn.textContent = 'Iniciar sesión';
         }
     });
 
     $('save-conn-login').addEventListener('click', () => {
         saveConn($('cfg-url-login').value, $('cfg-key-login').value);
-        if (initSupabase()) {
-            showAlert('login-alert', 'ok', 'Conexión guardada. Ahora inicia sesión con tu cuenta de administrador.');
-        }
+        if (initSupabase()) showAlert('login-alert', 'ok', 'Conexión guardada correctamente.');
     });
 
     $('save-conn-panel').addEventListener('click', async () => {
@@ -162,15 +191,19 @@
 
     $('refresh-btn').addEventListener('click', () => loadAllData());
 
-    // ---------------- NAVEGACIÓN DEL MENÚ LATERAL ----------------
-
+    // ---------------- NAVEGACIÓN SIDEBAR ----------------
     const VIEW_TITLES = {
-        dashboard: 'Resumen General',
-        analytics: 'Análisis de Interés',
-        consultations: 'Todas las Consultas',
-        users: 'Usuarios Registrados',
+        dashboard: 'Resumen',
+        analytics: 'Análisis de interés',
+        consultations: 'Todas las consultas',
+        users: 'Usuarios registrados',
         settings: 'Configuración'
     };
+
+    function closeMobileMenu() {
+        $('sidebar').classList.remove('open');
+        $('sidebar-backdrop').classList.remove('open');
+    }
 
     function switchView(viewName) {
         document.querySelectorAll('.page-view').forEach((v) => v.classList.add('hidden'));
@@ -181,7 +214,7 @@
             b.classList.toggle('active', b.dataset.view === viewName);
         });
         $('page-heading').textContent = VIEW_TITLES[viewName] || 'LexIA Admin';
-        $('sidebar').classList.remove('open');
+        closeMobileMenu();
     }
     window.switchAdminView = switchView;
 
@@ -191,10 +224,20 @@
 
     $('menu-toggle').addEventListener('click', () => {
         $('sidebar').classList.toggle('open');
+        $('sidebar-backdrop').classList.toggle('open');
+    });
+    $('sidebar-backdrop').addEventListener('click', closeMobileMenu);
+
+    document.querySelectorAll('#range-selector .seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            selectedDays = parseInt(btn.dataset.days, 10) || 14;
+            document.querySelectorAll('#range-selector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            $('daily-chart-sub').textContent = `Volumen diario en los últimos ${selectedDays} días`;
+            renderDashboardCharts();
+        });
     });
 
     // ---------------- CARGA DE DATOS ----------------
-
     async function loadAllData() {
         if (!supabaseClient) return;
         hideAlert('global-alert');
@@ -211,20 +254,19 @@
             allUsers = usersRes.data || [];
             allConsultations = consRes.data || [];
 
-            $('last-sync-label').textContent = `Actualizado: ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
+            $('last-sync-label').textContent = `Actualizado ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
             renderDashboard();
             renderAnalytics();
             renderConsultationsTable();
             renderUsersTable();
         } catch (err) {
-            showAlert('global-alert', 'error', `No se pudieron cargar los datos: ${err.message}`);
+            showAlert('global-alert', 'error', `Error al cargar datos: ${err.message}`);
         } finally {
             $('refresh-btn').disabled = false;
         }
     }
 
-    // ---------------- 1. DASHBOARD ----------------
-
+    // ---------------- 1. DASHBOARD + CHART.JS ----------------
     function renderDashboard() {
         const now = Date.now();
         const dayMs = 24 * 60 * 60 * 1000;
@@ -243,64 +285,139 @@
         const voicePct = totalQueries ? Math.round((voiceCount / totalQueries) * 100) : 0;
 
         $('kpi-total-queries').textContent = totalQueries.toLocaleString('es-MX');
-        $('kpi-today-queries').textContent = `${todayQueries} hoy`;
+        $('kpi-today-queries').textContent = `+${todayQueries} hoy`;
         $('kpi-total-users').textContent = allUsers.length.toLocaleString('es-MX');
         $('kpi-active-users').textContent = `${active7d} activos (7 días)`;
         $('kpi-ai-ratio').textContent = `${aiPct}%`;
         $('kpi-ai-detail').textContent = `${aiCount} con IA · ${localCount} sin IA`;
         $('kpi-voice-ratio').textContent = `${voicePct}%`;
-        $('kpi-voice-detail').textContent = `${voiceCount} por voz`;
+        $('kpi-voice-detail').textContent = `${voiceCount} consultas dictadas`;
 
-        // Gráfica últimos 14 días
-        const days = [];
-        for (let i = 13; i >= 0; i--) {
-            const d = new Date(now - i * dayMs);
-            const key = d.toISOString().slice(0, 10);
-            days.push({ key, label: `${d.getDate()}/${d.getMonth() + 1}`, count: 0 });
-        }
-        const dayMap = new Map(days.map((d) => [d.key, d]));
-        allConsultations.forEach((c) => {
-            const k = (c.created_at || '').slice(0, 10);
-            if (dayMap.has(k)) dayMap.get(k).count++;
-        });
-        const maxDay = Math.max(1, ...days.map((d) => d.count));
-        $('daily-chart').innerHTML = days.map((d) => {
-            const hasData = d.count > 0;
-            const h = hasData ? Math.max(8, Math.round((d.count / maxDay) * 115)) : 2;
-            const barStyle = hasData
-                ? `height:${h}px`
-                : `height:2px;background:rgba(148,163,184,0.22);min-height:2px`;
-            return `
-                <div class="daily-col" title="${d.key}: ${d.count} consultas">
-                    <span class="daily-num">${d.count || ''}</span>
-                    <div class="daily-bar" style="${barStyle}"></div>
-                    <span class="daily-day">${d.label}</span>
-                </div>
-            `;
-        }).join('');
+        renderDashboardCharts();
 
-        // Últimas 8 consultas
         const recent = allConsultations.slice(0, 8);
         $('recent-consultations-body').innerHTML = recent.length
             ? recent.map((c) => `
                 <tr>
-                    <td>${fmtDate(c.created_at)}</td>
+                    <td class="num" style="white-space:nowrap;color:var(--text-muted);">${fmtDate(c.created_at)}</td>
                     <td>${escapeHtml(c.user_email || c.user_id)}</td>
                     <td><span class="badge badge-blue">${escapeHtml(LAW_LABELS[c.law_id] || c.law_id)}</span></td>
                     <td class="query-cell">${escapeHtml(c.query_text || c.article_id || '—')}</td>
-                    <td><span class="badge badge-gold">${escapeHtml(EVENT_LABELS[c.event_type] || c.event_type)}</span></td>
+                    <td><span class="badge badge-neutral">${escapeHtml(EVENT_LABELS[c.event_type] || c.event_type)}</span></td>
                 </tr>
             `).join('')
-            : `<tr><td colspan="5" class="empty-state">Aún no hay consultas registradas.</td></tr>`;
+            : `<tr><td colspan="5" class="empty-state">Aún no hay consultas registradas. Cuando un usuario busque o pregunte desde el APK aparecerá aquí.</td></tr>`;
+    }
+
+    function renderDashboardCharts() {
+        if (!window.Chart) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(17,24,39,0.06)';
+        const tickColor = isDark ? '#A1A1AA' : '#6B7280';
+        const lineColor = isDark ? '#60A5FA' : '#0F2B6B';
+        const fillTop = isDark ? 'rgba(96,165,250,0.22)' : 'rgba(15,43,107,0.14)';
+
+        const now = Date.now();
+        const dayMs = 24 * 60 * 60 * 1000;
+        const days = [];
+        for (let i = selectedDays - 1; i >= 0; i--) {
+            const d = new Date(now - i * dayMs);
+            days.push({
+                key: d.toISOString().slice(0, 10),
+                label: d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }),
+                count: 0
+            });
+        }
+        const map = new Map(days.map((d) => [d.key, d]));
+        allConsultations.forEach((c) => {
+            const k = (c.created_at || '').slice(0, 10);
+            if (map.has(k)) map.get(k).count++;
+        });
+
+        const lineCtx = $('daily-line-chart').getContext('2d');
+        const grad = lineCtx.createLinearGradient(0, 0, 0, 220);
+        grad.addColorStop(0, fillTop);
+        grad.addColorStop(1, 'rgba(15,43,107,0)');
+
+        if (dailyChart) dailyChart.destroy();
+        dailyChart = new Chart(lineCtx, {
+            type: 'line',
+            data: {
+                labels: days.map((d) => d.label),
+                datasets: [{
+                    label: 'Consultas',
+                    data: days.map((d) => d.count),
+                    borderColor: lineColor,
+                    backgroundColor: grad,
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 2.5,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: lineColor
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { mode: 'index', intersect: false }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: tickColor, font: { size: 11 }, maxTicksLimit: 8 }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: 5,
+                        grid: { color: gridColor },
+                        ticks: { color: tickColor, precision: 0, font: { size: 11 } }
+                    }
+                }
+            }
+        });
+
+        const total = allConsultations.length;
+        const aiCount = allConsultations.filter((c) => c.search_mode === 'AI' || c.event_type === 'search_ai' || (c.event_type === 'chat_query' && c.search_mode !== 'LOCAL')).length;
+        const localCount = total - aiCount;
+
+        const donutCtx = $('mode-doughnut-chart').getContext('2d');
+        if (modeChart) modeChart.destroy();
+        modeChart = new Chart(donutCtx, {
+            type: 'doughnut',
+            data: {
+                labels: total ? ['Con IA', 'Sin IA (local)'] : ['Sin consultas'],
+                datasets: [{
+                    data: total ? [aiCount, localCount] : [1],
+                    backgroundColor: total
+                        ? [isDark ? '#60A5FA' : '#0F2B6B', isDark ? '#3F3F46' : '#CBD5E1']
+                        : [isDark ? '#27272A' : '#E5E7EB'],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '72%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: tickColor, boxWidth: 10, padding: 14, font: { size: 12 } }
+                    }
+                }
+            }
+        });
     }
 
     // ---------------- 2. ANÁLISIS DE INTERÉS ----------------
-
-    function renderBarChart(containerId, countsMap, limit = 8) {
+    function renderBarList(containerId, countsMap, limit = 8) {
         const entries = [...countsMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
         const container = $(containerId);
         if (!entries.length) {
-            container.innerHTML = `<div class="empty-state">Sin datos todavía.</div>`;
+            container.innerHTML = `<div class="empty-state">Sin datos registrados todavía.</div>`;
             return;
         }
         const max = entries[0][1] || 1;
@@ -351,10 +468,10 @@
             });
         });
 
-        renderBarChart('chart-top-laws', byLaw, 9);
-        renderBarChart('chart-top-articles', byArticle, 10);
-        renderBarChart('chart-event-types', byType, 8);
-        renderBarChart('chart-ai-models', byModel, 8);
+        renderBarList('chart-top-laws', byLaw, 9);
+        renderBarList('chart-top-articles', byArticle, 10);
+        renderBarList('chart-event-types', byType, 8);
+        renderBarList('chart-ai-models', byModel, 8);
 
         const topTerms = [...byTerm.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24);
         $('top-terms-cloud').innerHTML = topTerms.length
@@ -363,7 +480,6 @@
     }
 
     // ---------------- 3. TODAS LAS CONSULTAS ----------------
-
     function getFilteredConsultations() {
         const text = $('filter-q-text').value.trim().toLowerCase();
         const law = $('filter-q-law').value;
@@ -382,22 +498,22 @@
 
     function renderConsultationsTable() {
         const list = getFilteredConsultations();
-        $('consultations-count').textContent = list.length;
+        $('consultations-count').textContent = list.length.toLocaleString('es-MX');
 
         $('all-consultations-body').innerHTML = list.length
             ? list.slice(0, 300).map((c) => `
                 <tr>
-                    <td>${fmtDate(c.created_at)}</td>
+                    <td class="num" style="white-space:nowrap;color:var(--text-muted);">${fmtDate(c.created_at)}</td>
                     <td>${escapeHtml(c.user_email || c.user_id)}</td>
-                    <td><span class="badge badge-gold">${escapeHtml(EVENT_LABELS[c.event_type] || c.event_type)}</span></td>
+                    <td><span class="badge badge-neutral">${escapeHtml(EVENT_LABELS[c.event_type] || c.event_type)}</span></td>
                     <td>
                         <span class="badge badge-blue">${escapeHtml(LAW_LABELS[c.law_id] || c.law_id)}</span>
-                        ${c.article_id ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">${escapeHtml(c.article_id)}</div>` : ''}
+                        ${c.article_id ? `<div class="mono" style="font-size:11px;color:var(--text-muted);margin-top:3px;">${escapeHtml(c.article_id)}</div>` : ''}
                     </td>
                     <td class="query-cell">${escapeHtml(c.query_text || '—')}</td>
                     <td>
-                        <div>${escapeHtml(c.ai_model || c.search_mode || 'Local')}</div>
-                        ${c.is_voice ? '<span class="badge badge-green">🎙️ Voz</span>' : ''}
+                        <div style="font-size:12.5px;">${escapeHtml(c.ai_model || c.search_mode || 'Local')}</div>
+                        ${c.is_voice ? '<span class="badge badge-green" style="margin-top:3px;">Voz</span>' : ''}
                     </td>
                 </tr>
             `).join('')
@@ -430,7 +546,6 @@
     });
 
     // ---------------- 4. USUARIOS REGISTRADOS ----------------
-
     function renderUsersTable() {
         const text = $('filter-u-text').value.trim().toLowerCase();
         const status = $('filter-u-status').value;
@@ -445,13 +560,18 @@
             return true;
         });
 
-        $('users-count').textContent = filtered.length;
+        $('users-count').textContent = filtered.length.toLocaleString('es-MX');
         $('users-table-body').innerHTML = filtered.length
             ? filtered.map((u) => `
                 <tr>
                     <td>
-                        <div style="font-weight:700;">${escapeHtml(u.display_name || 'Sin nombre')}</div>
-                        <div style="font-size:12px;color:var(--muted);">${escapeHtml(u.email)}</div>
+                        <div class="user-cell">
+                            <div class="avatar-circle">${escapeHtml(initialsOf(u.display_name || u.email))}</div>
+                            <div>
+                                <div class="user-name">${escapeHtml(u.display_name || 'Sin nombre')}</div>
+                                <div class="user-email">${escapeHtml(u.email)}</div>
+                            </div>
+                        </div>
                     </td>
                     <td>
                         <select class="plan-select" data-id="${escapeHtml(u.id)}" style="padding:5px 8px;font-size:12px;">
@@ -460,10 +580,14 @@
                             <option value="PODER_JUDICIAL" ${u.license_tier === 'PODER_JUDICIAL' ? 'selected' : ''}>Poder Judicial</option>
                         </select>
                     </td>
-                    <td><span class="badge ${u.role === 'admin' ? 'badge-gold' : 'badge-blue'}">${escapeHtml(u.role)}</span></td>
-                    <td><span class="badge ${u.is_active ? 'badge-green' : 'badge-red'}">${u.is_active ? 'Activo' : 'Suspendido'}</span></td>
-                    <td><strong>${u.total_queries ?? 0}</strong></td>
-                    <td>${fmtDate(u.last_seen_at)}</td>
+                    <td><span class="badge ${u.role === 'admin' ? 'badge-warn' : 'badge-neutral'}">${escapeHtml(u.role)}</span></td>
+                    <td>
+                        <span class="badge ${u.is_active ? 'badge-green' : 'badge-red'}">
+                            <span class="dot"></span>${u.is_active ? 'Activo' : 'Suspendido'}
+                        </span>
+                    </td>
+                    <td class="num"><strong>${u.total_queries ?? 0}</strong></td>
+                    <td class="num" style="color:var(--text-muted);white-space:nowrap;">${fmtDate(u.last_seen_at)}</td>
                     <td class="actions-cell">
                         <button class="btn btn-outline btn-sm view-user-q" data-email="${escapeHtml(u.email)}">Ver consultas</button>
                         ${u.role !== 'admin' ? `
@@ -477,7 +601,6 @@
             `).join('')
             : `<tr><td colspan="7" class="empty-state">No hay usuarios registrados que coincidan.</td></tr>`;
 
-        // Eventos dinámicos de la tabla
         document.querySelectorAll('.toggle-user-btn').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 const id = btn.dataset.id;
@@ -512,6 +635,7 @@
     });
 
     // ---------------- ARRANQUE ----------------
+    if (window.lucide) window.lucide.createIcons();
 
     (async () => {
         if (!initSupabase()) return;
