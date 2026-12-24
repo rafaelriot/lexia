@@ -65,7 +65,7 @@ object AuthRepository {
             val roleStr = p.getString(KEY_ROLE, null)
             val role = roleStr?.let { runCatching { UserRole.valueOf(it) }.getOrNull() } ?: resolveRole(email)
 
-            _currentUser.value = AuthUser(
+            val loadedUser = AuthUser(
                 id = id,
                 email = email,
                 displayName = name,
@@ -76,6 +76,8 @@ object AuthRepository {
                 isLoggedIn = true,
                 role = role
             )
+            _currentUser.value = loadedUser
+            TelemetryRepository.syncUser(loadedUser)
         } else {
             // Default: no session active yet
             _currentUser.value = null

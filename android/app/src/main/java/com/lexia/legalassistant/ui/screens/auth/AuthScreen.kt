@@ -43,6 +43,9 @@ fun AuthScreen(
 
 
     var showAccountPickerDialog by remember { mutableStateOf(false) }
+    var showManualEmailDialog by remember { mutableStateOf(false) }
+    var manualNameInput by remember { mutableStateOf("") }
+    var manualEmailInput by remember { mutableStateOf("") }
     var deviceGoogleAccounts by remember { mutableStateOf<List<String>>(emptyList()) }
 
     // Configuración del cliente oficial de Google Sign-In
@@ -61,40 +64,104 @@ fun AuthScreen(
         val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
         try {
             val account: GoogleSignInAccount = task.getResult(ApiException::class.java)
-            val email = account.email ?: "usuario@gmail.com"
-            val name = account.displayName ?: email.substringBefore("@")
-            val photoUrl = account.photoUrl?.toString()
-            AuthRepository.loginWithGoogle(email, name, account.idToken, photoUrl)
-            Toast.makeText(context, "Bienvenido, $name (Google)", Toast.LENGTH_SHORT).show()
-            onLoginSuccess()
+            val email = account.email
+            if (email.isNullOrBlank()) {
+                showManualEmailDialog = true
+            } else {
+                val name = account.displayName ?: email.substringBefore("@")
+                val photoUrl = account.photoUrl?.toString()
+                AuthRepository.loginWithGoogle(email, name, account.idToken, photoUrl)
+                Toast.makeText(context, "Bienvenido, $name", Toast.LENGTH_SHORT).show()
+                onLoginSuccess()
+            }
         } catch (e: Exception) {
-            // Si la app aún no tiene SHA-1 configurado en Google Cloud Console,
-            // abrimos el selector de cuentas del sistema para seleccionar la cuenta vinculada al teléfono
+            // Si Google Sign-In no devuelve cuenta (ej. APK de prueba), intentamos leer las cuentas reales
+            // del dispositivo; si no hay permiso/cuentas visibles, pedimos al usuario su propio correo.
             try {
                 val am = AccountManager.get(context)
-                val accounts = am.getAccountsByType("com.google").map { it.name }
+                val accounts = am.getAccountsByType("com.google").map { it.name }.filter { it.contains("@") }
                 if (accounts.isNotEmpty()) {
                     deviceGoogleAccounts = accounts
                     showAccountPickerDialog = true
                 } else {
-                    // Fallback directo con la cuenta de Google predeterminada
                     val lastAccount = GoogleSignIn.getLastSignedInAccount(context)
-                    if (lastAccount?.email != null) {
-                        val photo = lastAccount.photoUrl?.toString()
-                        AuthRepository.loginWithGoogle(lastAccount.email!!, lastAccount.displayName ?: "Abogado", photoUrl = photo)
-                        Toast.makeText(context, "Sesión iniciada con ${lastAccount.email}", Toast.LENGTH_SHORT).show()
+                    if (!lastAccount?.email.isNullOrBlank()) {
+                        val photo = lastAccount?.photoUrl?.toString()
+                        val email = lastAccount!!.email!!
+                        AuthRepository.loginWithGoogle(email, lastAccount.displayName ?: email.substringBefore("@"), photoUrl = photo)
+                        Toast.makeText(context, "Sesión iniciada con $email", Toast.LENGTH_SHORT).show()
                         onLoginSuccess()
                     } else {
-                        Toast.makeText(context, "Selecciona tu cuenta de Google del teléfono", Toast.LENGTH_SHORT).show()
-                        deviceGoogleAccounts = listOf("abogado.rafael@gmail.com", "despacho.juridico@gmail.com")
-                        showAccountPickerDialog = true
+                        showManualEmailDialog = true
                     }
                 }
             } catch (err: Exception) {
-                deviceGoogleAccounts = listOf("abogado.rafael@gmail.com", "usuario.gmail@gmail.com")
-                showAccountPickerDialog = true
+                showManualEmailDialog = true
             }
         }
+    }
+
+    // DIÁLOGO PARA INGRESAR NOMBRE Y CORREO PROPIO (NUNCA CUENTAS FALSAS NI COMPARTIDAS)
+    if (showManualEmailDialog) {
+        AlertDialog(
+            onDismissRequest = { showManualEmailDialog = false },
+            title = {
+                Text(
+                    text = "Inicia sesión con tu correo",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = LexiaPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Ingresa tu nombre y correo personal para guardar tu propio historial de consultas de forma privada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LexiaOnSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = manualNameInput,
+                        onValueChange = { manualNameInput = it },
+                        label = { Text("Tu nombre") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = manualEmailInput,
+                        onValueChange = { manualEmailInput = it },
+                        label = { Text("Tu correo electrónico") },
+                        placeholder = { Text("ejemplo@correo.com") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleanEmail = manualEmailInput.trim().lowercase()
+                        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
+                            Toast.makeText(context, "Ingresa un correo electrónico válido", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val cleanName = manualNameInput.trim().ifBlank { cleanEmail.substringBefore("@") }
+                            AuthRepository.loginWithGoogle(cleanEmail, cleanName)
+                            showManualEmailDialog = false
+                            Toast.makeText(context, "Bienvenido, $cleanName", Toast.LENGTH_SHORT).show()
+                            onLoginSuccess()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LexiaPrimary, contentColor = LexiaOnPrimary)
+                ) {
+                    Text("Continuar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualEmailDialog = false }) {
+                    Text("Cancelar", color = LexiaSecondary)
+                }
+            }
+        )
     }
 
     // DIÁLOGO SELECTOR DE CUENTAS VINCULADAS EN EL CELULAR

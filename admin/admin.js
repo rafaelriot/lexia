@@ -265,11 +265,15 @@
         });
         const maxDay = Math.max(1, ...days.map((d) => d.count));
         $('daily-chart').innerHTML = days.map((d) => {
-            const h = Math.max(4, Math.round((d.count / maxDay) * 115));
+            const hasData = d.count > 0;
+            const h = hasData ? Math.max(8, Math.round((d.count / maxDay) * 115)) : 2;
+            const barStyle = hasData
+                ? `height:${h}px`
+                : `height:2px;background:rgba(148,163,184,0.22);min-height:2px`;
             return `
                 <div class="daily-col" title="${d.key}: ${d.count} consultas">
                     <span class="daily-num">${d.count || ''}</span>
-                    <div class="daily-bar" style="height:${h}px"></div>
+                    <div class="daily-bar" style="${barStyle}"></div>
                     <span class="daily-day">${d.label}</span>
                 </div>
             `;
