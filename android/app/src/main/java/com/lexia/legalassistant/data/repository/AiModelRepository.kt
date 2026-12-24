@@ -37,7 +37,8 @@ object AiModelRepository {
             isOfflineCapable = false,
             iconEmoji = "🌟",
             provider = LlmProvider.GEMINI,
-            defaultRemoteModelId = "gemini-3.8-flash"
+            defaultRemoteModelId = "gemini-3.8-flash",
+            costLabel = "Gratis con límite"
         ),
         AiModel(
             id = "gemini-flash-speed",
@@ -50,7 +51,34 @@ object AiModelRepository {
             isOfflineCapable = false,
             iconEmoji = "⚡",
             provider = LlmProvider.GEMINI,
-            defaultRemoteModelId = "gemini-3.8-flash"
+            defaultRemoteModelId = "gemini-3.8-flash",
+            costLabel = "Gratis con límite"
+        ),
+        AiModel(
+            id = "claude-sonnet-legal",
+            name = "Claude Sonnet (Anthropic)",
+            shortBadge = "CLAUDE",
+            specialty = "Redacción jurídica y explicaciones claras",
+            description = "Modelo de Anthropic (el mismo tipo que usa Antigravity). Muy bueno explicando artículos en lenguaje sencillo.",
+            speedIndicator = "⚖️ Preciso",
+            engineType = AiEngineType.CLAUDE_LITIGATION,
+            iconEmoji = "🧠",
+            provider = LlmProvider.ANTHROPIC,
+            defaultRemoteModelId = "claude-sonnet-4-5",
+            costLabel = "De pago"
+        ),
+        AiModel(
+            id = "openai-gpt-juris",
+            name = "ChatGPT (OpenAI)",
+            shortBadge = "GPT",
+            specialty = "Consultas generales y resúmenes",
+            description = "Modelo de OpenAI. Respuestas equilibradas y resúmenes concisos.",
+            speedIndicator = "⚡ Rápido",
+            engineType = AiEngineType.GPT4O_JURIS,
+            iconEmoji = "🤖",
+            provider = LlmProvider.OPENAI,
+            defaultRemoteModelId = "gpt-5-mini",
+            costLabel = "De pago"
         ),
         AiModel(
             id = "groq-lpu-ultra",
@@ -63,7 +91,47 @@ object AiModelRepository {
             isOfflineCapable = false,
             iconEmoji = "⚡",
             provider = LlmProvider.GROQ,
-            defaultRemoteModelId = "openai/gpt-oss-120b"
+            defaultRemoteModelId = "openai/gpt-oss-120b",
+            costLabel = "Gratis con límite"
+        ),
+        AiModel(
+            id = "openrouter-llama-free",
+            name = "Llama 3.3 70B (OpenRouter)",
+            shortBadge = "LLAMA",
+            specialty = "Modelo abierto de Meta sin costo",
+            description = "Modelo gratuito vía OpenRouter. Basta con crear una cuenta y una API Key gratuita.",
+            speedIndicator = "🆓 Gratis",
+            engineType = AiEngineType.GROQ_LPU,
+            iconEmoji = "🦙",
+            provider = LlmProvider.OPENROUTER,
+            defaultRemoteModelId = "meta-llama/llama-3.3-70b-instruct:free",
+            costLabel = "GRATIS"
+        ),
+        AiModel(
+            id = "openrouter-deepseek-free",
+            name = "DeepSeek (OpenRouter)",
+            shortBadge = "DEEPSEEK",
+            specialty = "Razonamiento sin costo",
+            description = "Modelo DeepSeek gratuito vía OpenRouter. Usa la misma API Key de OpenRouter.",
+            speedIndicator = "🆓 Gratis",
+            engineType = AiEngineType.GROQ_LPU,
+            iconEmoji = "🐋",
+            provider = LlmProvider.OPENROUTER,
+            defaultRemoteModelId = "deepseek/deepseek-chat-v3-0324:free",
+            costLabel = "GRATIS"
+        ),
+        AiModel(
+            id = "mistral-small",
+            name = "Mistral Small (Mistral AI)",
+            shortBadge = "MISTRAL",
+            specialty = "Modelo europeo, buen español",
+            description = "Mistral ofrece un plan gratuito de prueba (\"Experiment\") con límite de uso.",
+            speedIndicator = "⚡ Rápido",
+            engineType = AiEngineType.GROQ_LPU,
+            iconEmoji = "🌬️",
+            provider = LlmProvider.MISTRAL,
+            defaultRemoteModelId = "mistral-small-latest",
+            costLabel = "Gratis con límite"
         ),
         AiModel(
             id = "lexia-offline-faiss",
@@ -75,15 +143,24 @@ object AiModelRepository {
             engineType = AiEngineType.OFFLINE_FAISS,
             isOfflineCapable = true,
             iconEmoji = "🔒",
-            provider = LlmProvider.LOCAL
+            provider = LlmProvider.LOCAL,
+            costLabel = "GRATIS"
         )
     )
 
-    /** Remote providers that have configured API keys and are active in the catalog. */
+    /** Remote providers whose API Key can be configured in settings. */
     val remoteProviders: List<LlmProvider> = listOf(
         LlmProvider.GEMINI,
-        LlmProvider.GROQ
+        LlmProvider.GROQ,
+        LlmProvider.OPENROUTER,
+        LlmProvider.MISTRAL,
+        LlmProvider.ANTHROPIC,
+        LlmProvider.OPENAI
     )
+
+    /** Models that can actually answer right now (local engine or a remote provider with API Key). */
+    fun isModelReady(model: AiModel): Boolean =
+        model.provider == LlmProvider.LOCAL || getApiKey(model.provider) != null
 
     private val _currentModel = MutableStateFlow(availableModels[0])
     val currentModel: StateFlow<AiModel> = _currentModel.asStateFlow()

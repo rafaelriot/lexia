@@ -194,7 +194,7 @@ fun LexiaTopBar(
                                     }
 
                                     Text(
-                                        text = model.shortBadge,
+                                        text = listOf(model.costLabel, model.shortBadge).filter { it.isNotBlank() }.joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = LexiaOutline

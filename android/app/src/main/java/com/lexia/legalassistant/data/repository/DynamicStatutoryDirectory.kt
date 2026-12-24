@@ -17,7 +17,7 @@ object DynamicStatutoryDirectory {
 
     fun getArticle(lawId: String, articleNumberInt: Int): LawArticleDetail? {
         val normalizedLawId = lawId.lowercase()
-        return when (normalizedLawId) {
+        val base = when (normalizedLawId) {
             "cpet" -> if (articleNumberInt in 1..369) resolveCpetArticle(articleNumberInt) else null
             "cnpp" -> if (articleNumberInt in 1..490) resolveCnppArticle(articleNumberInt) else null
             "cpf" -> if (articleNumberInt in 1..429) resolveCpfArticle(articleNumberInt) else null
@@ -28,7 +28,14 @@ object DynamicStatutoryDirectory {
             "lft" -> if (articleNumberInt in 1..1010) resolveLftArticle(articleNumberInt) else null
             "cpeum" -> if (articleNumberInt in 1..136) LegalArticlesRepository.cpeumArticles.find { it.id == "cpeum_$articleNumberInt" } else null
             else -> null
-        }
+        } ?: return null
+        return enrichWithOfficialText(base, articleNumberInt)
+    }
+
+    private fun enrichWithOfficialText(article: LawArticleDetail, num: Int): LawArticleDetail {
+        val official = OfficialLawTextStore.getFullText(article.lawId, num) ?: return article
+        val reform = OfficialLawTextStore.getLastReformDate(article.lawId) ?: article.lastReformDate
+        return article.copy(fullText = official, lastReformDate = reform)
     }
 
     private val articlesCache = java.util.concurrent.ConcurrentHashMap<String, List<LawArticleDetail>>()
@@ -39,7 +46,7 @@ object DynamicStatutoryDirectory {
     }
 
     private fun buildAllArticlesForLaw(normalizedLawId: String): List<LawArticleDetail> {
-        return when (normalizedLawId) {
+        val raw = when (normalizedLawId) {
             "cpet" -> (1..369).map { resolveCpetArticle(it) }
             "cnpp" -> (1..490).map { resolveCnppArticle(it) }
             "cpf" -> (1..429).map { resolveCpfArticle(it) }
@@ -50,6 +57,10 @@ object DynamicStatutoryDirectory {
             "lft" -> (1..1010).map { resolveLftArticle(it) }
             "cpeum" -> LegalArticlesRepository.cpeumArticles
             else -> LegalArticlesRepository.cpeumArticles
+        }
+        return raw.map { art ->
+            val num = art.id.substringAfterLast("_").toIntOrNull()
+            if (num != null) enrichWithOfficialText(art, num) else art
         }
     }
 

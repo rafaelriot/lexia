@@ -26,7 +26,7 @@ class AiGatewayIntegrationTest {
     @Test
     fun testProviderMappingForEveryAvailableModel() {
         val models = AiModelRepository.availableModels
-        assertEquals(4, models.size)
+        assertEquals(9, models.size)
 
         val geminiPro = models.find { it.id == "gemini-pro-scjn" }!!
         assertEquals(LlmProvider.GEMINI, geminiPro.provider)
@@ -36,16 +36,33 @@ class AiGatewayIntegrationTest {
         assertEquals(LlmProvider.GEMINI, geminiFlash.provider)
         assertEquals("gemini-3.8-flash", geminiFlash.defaultRemoteModelId)
 
+        val claude = models.find { it.id == "claude-sonnet-legal" }!!
+        assertEquals(LlmProvider.ANTHROPIC, claude.provider)
+
+        val gpt = models.find { it.id == "openai-gpt-juris" }!!
+        assertEquals(LlmProvider.OPENAI, gpt.provider)
+
         val groq = models.find { it.id == "groq-lpu-ultra" }!!
         assertEquals(LlmProvider.GROQ, groq.provider)
         assertEquals("openai/gpt-oss-120b", groq.defaultRemoteModelId)
+
+        val llamaFree = models.find { it.id == "openrouter-llama-free" }!!
+        assertEquals(LlmProvider.OPENROUTER, llamaFree.provider)
+        assertTrue(llamaFree.isFree)
+
+        val deepseekFree = models.find { it.id == "openrouter-deepseek-free" }!!
+        assertEquals(LlmProvider.OPENROUTER, deepseekFree.provider)
+        assertTrue(deepseekFree.isFree)
+
+        val mistral = models.find { it.id == "mistral-small" }!!
+        assertEquals(LlmProvider.MISTRAL, mistral.provider)
 
         val offline = models.find { it.id == "lexia-offline-faiss" }!!
         assertEquals(LlmProvider.LOCAL, offline.provider)
         assertTrue(offline.isOfflineCapable)
 
-        assertEquals(AiModelRepository.defaultGroqApiKey, AiModelRepository.getApiKey(LlmProvider.GROQ))
-        assertEquals(AiModelRepository.defaultGeminiApiKey, AiModelRepository.getApiKey(LlmProvider.GEMINI))
+        assertEquals(AiModelRepository.defaultGroqApiKey.takeIf { it.isNotBlank() }, AiModelRepository.getApiKey(LlmProvider.GROQ))
+        assertEquals(AiModelRepository.defaultGeminiApiKey.takeIf { it.isNotBlank() }, AiModelRepository.getApiKey(LlmProvider.GEMINI))
     }
 
     @Test
@@ -54,6 +71,8 @@ class AiGatewayIntegrationTest {
         assertNotNull(LlmGateway.clientFor(LlmProvider.GROQ))
         assertNotNull(LlmGateway.clientFor(LlmProvider.ANTHROPIC))
         assertNotNull(LlmGateway.clientFor(LlmProvider.OPENAI))
+        assertNotNull(LlmGateway.clientFor(LlmProvider.OPENROUTER))
+        assertNotNull(LlmGateway.clientFor(LlmProvider.MISTRAL))
         assertNull(LlmGateway.clientFor(LlmProvider.LOCAL))
     }
 

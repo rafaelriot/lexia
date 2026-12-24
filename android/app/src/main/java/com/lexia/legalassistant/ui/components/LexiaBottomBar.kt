@@ -3,8 +3,8 @@ package com.lexia.legalassistant.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -24,10 +24,10 @@ fun LexiaBottomBar(
     onNavigate: (Screen) -> Unit
 ) {
     val items = listOf(
-        BottomNavItem(Screen.Catalog, Icons.Default.MenuBook, "Catálogo"),
-        BottomNavItem(Screen.Chat, Icons.Default.SmartToy, "Chat RAG"),
-        BottomNavItem(Screen.History, Icons.Default.History, "Historial"),
-        BottomNavItem(Screen.Profile, Icons.Default.VerifiedUser, "Perfil")
+        BottomNavItem(Screen.Catalog, Icons.Default.MenuBook, "Libros"),
+        BottomNavItem(Screen.Search, Icons.Default.Search, "Buscar"),
+        BottomNavItem(Screen.Chat, Icons.Default.SmartToy, "Preguntar IA"),
+        BottomNavItem(Screen.History, Icons.Default.History, "Historial")
     )
 
     NavigationBar(

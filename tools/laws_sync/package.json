@@ -1,0 +1,13 @@
+{
+  "name": "lexia-laws-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Descarga y extrae los textos íntegros oficiales de las 9 leyes de LexIA desde Diputados y Congreso de Tabasco",
+  "scripts": {
+    "sync": "node sync_official_laws.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^4.10.38"
+  }
+}

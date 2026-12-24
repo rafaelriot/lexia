@@ -1,20 +1,22 @@
 package com.lexia.legalassistant.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.navigation.navArgument
 import com.lexia.legalassistant.ui.screens.auth.AuthScreen
 import com.lexia.legalassistant.ui.screens.catalog.CatalogScreen
-import com.lexia.legalassistant.ui.screens.chat.ArticleDetailScreen
 import com.lexia.legalassistant.ui.screens.chat.ChatRagScreen
 import com.lexia.legalassistant.ui.screens.dictamen.DictamenPdfScreen
 import com.lexia.legalassistant.ui.screens.history.HistoryScreen
+import com.lexia.legalassistant.ui.screens.profile.ProfileScreen
+import com.lexia.legalassistant.ui.screens.reader.ArticleReaderScreen
+import com.lexia.legalassistant.ui.screens.search.SearchScreen
 
 @Composable
 fun LexiaNavHost(
@@ -25,9 +27,7 @@ fun LexiaNavHost(
     com.lexia.legalassistant.data.repository.AuthRepository.init(context)
     val isUserLoggedIn = com.lexia.legalassistant.data.repository.AuthRepository.currentUser.value != null
 
-    var currentLawId by remember { mutableStateOf("cpeum") }
-    var currentArticleId by remember { mutableStateOf<String?>(null) }
-    var currentGroupName by remember { mutableStateOf<String?>(null) }
+    val sessionState by LegalNavigationSession.currentState.collectAsState()
 
     NavHost(
         navController = navController,
@@ -38,6 +38,63 @@ fun LexiaNavHost(
             CatalogScreen(
                 onSelectLaw = { law ->
                     LegalNavigationSession.selectLaw(law.id)
+                    navController.navigate(Screen.Search.route) {
+                        popUpTo(navController.graph.startDestinationId) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            )
+        }
+
+        composable(Screen.Search.route) {
+            SearchScreen(
+                onChangeBook = {
+                    navController.navigate(Screen.Catalog.route) {
+                        popUpTo(navController.graph.startDestinationId) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenArticle = { articleId, query ->
+                    navController.navigate(Screen.Reader.build(articleId, query)) {
+                        launchSingleTop = true
+                    }
+                },
+                onAskInChat = { lawId, _ ->
+                    LegalNavigationSession.selectLaw(lawId)
+                    navController.navigate(Screen.Chat.route) {
+                        popUpTo(navController.graph.startDestinationId) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.Reader.route,
+            arguments = listOf(
+                navArgument(Screen.Reader.ARG_ARTICLE_ID) { type = NavType.StringType },
+                navArgument(Screen.Reader.ARG_QUERY) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                }
+            )
+        ) { backStackEntry ->
+            val articleId = backStackEntry.arguments?.getString(Screen.Reader.ARG_ARTICLE_ID) ?: "cpeum_1"
+            val query = backStackEntry.arguments?.getString(Screen.Reader.ARG_QUERY).orEmpty()
+            ArticleReaderScreen(
+                articleId = articleId,
+                initialQuery = query,
+                onNavigateBack = { navController.popBackStack() },
+                onAskAiAboutArticle = { lawId, artId ->
+                    LegalNavigationSession.selectArticle(lawId, artId)
                     navController.navigate(Screen.Chat.route) {
                         popUpTo(navController.graph.startDestinationId) {
                             saveState = true
@@ -58,6 +115,11 @@ fun LexiaNavHost(
                         groupName
                     )
                     navController.navigate(Screen.PdfViewer.route)
+                },
+                onOpenArticle = { articleId, query ->
+                    navController.navigate(Screen.Reader.build(articleId, query)) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -66,19 +128,25 @@ fun LexiaNavHost(
             HistoryScreen(
                 onSelectSession = { lawId, articleId, groupName ->
                     LegalNavigationSession.selectSession(lawId, articleId, groupName)
-                    navController.navigate(Screen.Chat.route) {
-                        popUpTo(navController.graph.startDestinationId) {
-                            saveState = true
+                    if (!articleId.isNullOrBlank()) {
+                        navController.navigate(Screen.Reader.build(articleId, "")) {
+                            launchSingleTop = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
+                    } else {
+                        navController.navigate(Screen.Chat.route) {
+                            popUpTo(navController.graph.startDestinationId) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 }
             )
         }
 
         composable(Screen.Profile.route) {
-            com.lexia.legalassistant.ui.screens.profile.ProfileScreen(
+            ProfileScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
@@ -104,22 +172,25 @@ fun LexiaNavHost(
         }
 
         composable(Screen.ArticleDetail.route) {
-            ChatRagScreen(
-                initialLawId = currentLawId,
-                initialArticleId = currentArticleId,
-                onNavigateToDictamen = { articleId, groupName ->
-                    currentArticleId = articleId
-                    currentGroupName = groupName
-                    navController.navigate(Screen.PdfViewer.route)
+            val artId = sessionState.articleId ?: "${sessionState.lawId}_1"
+            ArticleReaderScreen(
+                articleId = artId,
+                initialQuery = "",
+                onNavigateBack = { navController.popBackStack() },
+                onAskAiAboutArticle = { lawId, id ->
+                    LegalNavigationSession.selectArticle(lawId, id)
+                    navController.navigate(Screen.Chat.route) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }
 
         composable(Screen.PdfViewer.route) {
             DictamenPdfScreen(
-                lawId = currentLawId,
-                articleId = currentArticleId,
-                groupName = currentGroupName,
+                lawId = sessionState.lawId,
+                articleId = sessionState.articleId,
+                groupName = sessionState.groupName,
                 onNavigateBack = {
                     navController.popBackStack()
                 }

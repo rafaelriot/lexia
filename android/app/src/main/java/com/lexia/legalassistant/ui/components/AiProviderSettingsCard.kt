@@ -157,6 +157,14 @@ fun AiProviderSettingsCard(currentModel: AiModel, modifier: Modifier = Modifier)
                     color = if (isActive) LexiaPrimary else LexiaOnSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                if (provider.consoleUrl.isNotBlank()) {
+                    Text(
+                        text = "Obtén tu clave en: ${provider.consoleUrl}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LexiaSecondary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
                 OutlinedTextField(
                     value = input,
                     onValueChange = { keyInputs[provider] = it },

@@ -11,3 +11,7 @@ android/*.iml
 # System files
 .DS_Store
 Thumbs.db
+
+# Laws sync tool caches & deps
+tools/laws_sync/node_modules/
+tools/laws_sync/cache/

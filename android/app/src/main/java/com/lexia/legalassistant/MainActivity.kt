@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.lexia.legalassistant.data.repository.OfficialLawTextStore
 import com.lexia.legalassistant.navigation.LexiaNavHost
 import com.lexia.legalassistant.navigation.Screen
 import com.lexia.legalassistant.ui.components.LexiaBottomBar
@@ -21,6 +22,7 @@ import com.lexia.legalassistant.ui.theme.LexiaTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OfficialLawTextStore.init(applicationContext)
         setContent {
             LexiaTheme {
                 LexiaMainApp()
@@ -35,13 +37,15 @@ fun LexiaMainApp() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Chat.route
 
-    val currentTitle = when (currentRoute) {
-        Screen.Catalog.route -> "Catálogo de Leyes"
-        Screen.Chat.route -> "Chat RAG"
-        Screen.History.route -> "Historial & Memoria"
-        Screen.Profile.route -> "Autenticación & Licencia"
-        Screen.ArticleDetail.route -> "Inspector de Vectores"
-        Screen.PdfViewer.route -> "Visor de Dictamen"
+    val currentTitle = when {
+        currentRoute == Screen.Catalog.route -> "Libros y Códigos"
+        currentRoute == Screen.Search.route -> "Buscar en el libro"
+        currentRoute.startsWith("reader/") -> "Artículo"
+        currentRoute == Screen.Chat.route -> "Preguntar a la IA"
+        currentRoute == Screen.History.route -> "Historial"
+        currentRoute == Screen.Profile.route -> "Perfil y Modelos IA"
+        currentRoute == Screen.ArticleDetail.route -> "Artículo"
+        currentRoute == Screen.PdfViewer.route -> "Dictamen PDF"
         else -> "Asistente Jurídico"
     }
 

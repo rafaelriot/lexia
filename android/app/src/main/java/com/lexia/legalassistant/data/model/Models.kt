@@ -63,8 +63,33 @@ data class LawArticleDetail(
     val dofStatus: String = "VIGENTE DOF",
     val lastReformDate: String = "28 de mayo de 2021",
     val totalChunks: Int = 18,
-    val chunks: List<VectorChunk>
+    val chunks: List<VectorChunk>,
+    /** Texto oficial literal del artículo (fase 2: descarga de fuentes oficiales). null → se usa [summary]. */
+    val fullText: String? = null
+) {
+    /** Texto que se muestra al usuario en el lector y en la impresión. */
+    val readableText: String get() = fullText?.takeIf { it.isNotBlank() } ?: summary
+    val hasOfficialText: Boolean get() = !fullText.isNullOrBlank()
+}
+
+/** Resultado de búsqueda dentro de un libro, con las posiciones a resaltar. */
+data class SearchHit(
+    val article: LawArticleDetail,
+    val score: Int,
+    /** Rangos (inclusive) dentro de [LawArticleDetail.readableText] que coinciden con la búsqueda. */
+    val matchRanges: List<IntRange>,
+    /** Fragmento corto alrededor de la primera coincidencia. */
+    val snippet: String,
+    /** Rangos a resaltar dentro de [snippet]. */
+    val snippetRanges: List<IntRange>,
+    /** Rangos a resaltar dentro del título del artículo. */
+    val titleRanges: List<IntRange> = emptyList(),
+    /** true si el artículo lo propuso la IA (búsqueda con IA). */
+    val suggestedByAi: Boolean = false
 )
+
+/** Modo de búsqueda elegido por el usuario. */
+enum class SearchMode { LOCAL, AI }
 
 data class DictamenData(
     val fileName: String,

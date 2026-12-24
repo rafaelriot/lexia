@@ -18,6 +18,8 @@ enum class LlmProvider(val displayName: String, val apiKeyHint: String, val cons
     GROQ("Groq LPU", "gsk_...", "https://console.groq.com/keys"),
     ANTHROPIC("Anthropic Claude", "sk-ant-...", "https://console.anthropic.com/settings/keys"),
     OPENAI("OpenAI GPT", "sk-...", "https://platform.openai.com/api-keys"),
+    OPENROUTER("OpenRouter (modelos gratis)", "sk-or-...", "https://openrouter.ai/keys"),
+    MISTRAL("Mistral AI", "...", "https://console.mistral.ai/api-keys"),
     LOCAL("Motor local", "", "")
 }
 
@@ -34,8 +36,12 @@ data class AiModel(
     /** Provider whose API receives the question. */
     val provider: LlmProvider = LlmProvider.LOCAL,
     /** Default model id sent to the provider API (user can override it in settings). */
-    val defaultRemoteModelId: String = ""
-)
+    val defaultRemoteModelId: String = "",
+    /** Plain-language cost label shown to the user: "GRATIS", "Gratis con límite", "De pago". */
+    val costLabel: String = ""
+) {
+    val isFree: Boolean get() = costLabel.startsWith("Gratis", ignoreCase = true) || costLabel.equals("GRATIS", ignoreCase = true)
+}
 
 /**
  * Verifiable trace of how an assistant answer was produced.

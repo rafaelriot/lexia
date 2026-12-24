@@ -23,6 +23,8 @@ object LlmGateway {
         LlmProvider.GROQ -> GroqClient
         LlmProvider.ANTHROPIC -> AnthropicClient
         LlmProvider.OPENAI -> OpenAiClient
+        LlmProvider.OPENROUTER -> OpenAiCompatibleClient.OpenRouter
+        LlmProvider.MISTRAL -> OpenAiCompatibleClient.Mistral
         LlmProvider.LOCAL -> null
     }
 

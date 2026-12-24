@@ -93,7 +93,7 @@ object LawSyncRepository {
                     articlesCount = 369,
                     lastSyncDate = prefs?.getString("sync_cpet", defaultDate) ?: defaultDate,
                     versionDof = "Decreto 202 / POET Vigente 2024",
-                    officialSourceUrl = "https://congresotabasco.gob.mx/wp-content/uploads/2025/02/Codigo-Penal-para-el-Estado-de-Tabasco.pdf"
+                    officialSourceUrl = "https://congresotabasco.gob.mx/wp-content/uploads/2026/09/Codigo-Penal-para-el-Estado-de-Tabasco.pdf"
                 ),
                 LawSyncStatus(
                     lawId = "ccf",
@@ -111,7 +111,7 @@ object LawSyncRepository {
                     articlesCount = 1191,
                     lastSyncDate = prefs?.getString("sync_cnpcyf", defaultDate) ?: defaultDate,
                     versionDof = "Decreto DOF Junio 2023",
-                    officialSourceUrl = "https://www.diputados.gob.mx/LeyesBiblio/pdf/CNPCyF.pdf"
+                    officialSourceUrl = "https://www.diputados.gob.mx/LeyesBiblio/pdf/CNPCF.pdf"
                 ),
                 LawSyncStatus(
                     lawId = "ccet",
@@ -120,7 +120,7 @@ object LawSyncRepository {
                     articlesCount = 3227,
                     lastSyncDate = prefs?.getString("sync_ccet", defaultDate) ?: defaultDate,
                     versionDof = "POET Vigente Diciembre 2023",
-                    officialSourceUrl = "https://congresotabasco.gob.mx/wp-content/uploads/2025/02/Codigo-Civil-para-el-Estado-de-Tabasco.pdf"
+                    officialSourceUrl = "https://congresotabasco.gob.mx/wp-content/uploads/2026/09/Codigo-Civil-para-el-Estado-de-Tabasco.pdf"
                 ),
                 LawSyncStatus(
                     lawId = "lft",

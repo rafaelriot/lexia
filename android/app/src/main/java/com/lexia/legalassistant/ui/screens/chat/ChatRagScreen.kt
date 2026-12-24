@@ -50,6 +50,7 @@ import com.lexia.legalassistant.ui.components.AiTraceChip
 import com.lexia.legalassistant.ui.components.RagCitationCard
 import com.lexia.legalassistant.ui.theme.*
 import com.lexia.legalassistant.ui.screens.dictamen.PdfGeneratorHelper
+import com.lexia.legalassistant.ui.screens.reader.ArticlePrintHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -114,6 +115,7 @@ fun ChatRagScreen(
     initialLawId: String = "cpeum",
     initialArticleId: String? = null,
     onNavigateToDictamen: (articleId: String?, groupName: String?) -> Unit = { _, _ -> },
+    onOpenArticle: (articleId: String, query: String) -> Unit = { _, _ -> },
     chatViewModel: ChatViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
     val context = LocalContext.current
@@ -312,19 +314,28 @@ fun ChatRagScreen(
         )
     }
 
-    // Function to initiate text message sending (triggers Scope Dialog)
+    // Determina el alcance automáticamente según lo que el usuario tenga abierto (sin diálogo intermedio)
+    fun inferredScope(): ScopeChoice = when {
+        currentArticle != null -> ScopeChoice.SPECIFIC_ARTICLE
+        selectedGroupName != null -> ScopeChoice.GROUP_DDHH
+        else -> ScopeChoice.GENERAL_CONSTITUTION
+    }
+
+    // Envío directo de texto (o nota de voz ya revisada en el campo de entrada)
     fun onAttemptSendTextMessage() {
         val textToSend = queryText.trim()
         if (textToSend.isBlank()) return
 
-        pendingQueryText = textToSend
-        pendingIsVoice = false
-        pendingVoiceFile = null
-        pendingVoiceDuration = 3
-        showScopeDialog = true
+        executeScopedQuery(
+            query = textToSend,
+            scope = inferredScope(),
+            isVoice = pendingIsVoice,
+            voiceFile = pendingVoiceFile,
+            voiceDuration = pendingVoiceDuration
+        )
     }
 
-    // Function to initiate voice message sending (triggers Scope Dialog)
+    // Al terminar de dictar, coloca la transcripción en el campo para que el usuario la revise y toque Enviar
     fun onAttemptSendVoiceMessage() {
         val duration = if (recordingSeconds == 0) 3 else recordingSeconds
         isRecording = false
@@ -338,20 +349,17 @@ fun ChatRagScreen(
                 else -> ""
             }
 
-            val queryToAnalyze = if (textFound.isNotBlank()) {
-                textFound
-            } else {
-                // Si el micrófono no captó palabras con claridad (por silencio o ruido ambiental),
-                // dejamos el texto honesto y editable para que el usuario redacte o confirme su pregunta.
-                "Consulta por voz (${duration}s)"
-            }
-
-            pendingQueryText = queryToAnalyze
             pendingIsVoice = true
             pendingVoiceFile = recordedFile
             pendingVoiceDuration = duration
             currentRecognizedVoiceText = ""
-            showScopeDialog = true
+
+            if (textFound.isNotBlank()) {
+                queryText = textFound
+                Toast.makeText(context, "Dictado listo: revisa el texto y toca Enviar", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "No se escuchó con claridad. Escribe o vuelve a dictar.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -413,8 +421,8 @@ fun ChatRagScreen(
                             )
                             val activeSubtitle = when {
                                 currentArticle != null -> currentArticle.topicTitle
-                                selectedGroupName != null -> "Capítulo especializado"
-                                else -> "${currentLaw.articlesCount} Artículos indexados en FAISS"
+                                selectedGroupName != null -> "Capítulo seleccionado"
+                                else -> "${currentLaw.articlesCount} artículos disponibles"
                             }
                             Text(
                                 text = activeSubtitle,
@@ -467,7 +475,7 @@ fun ChatRagScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Default.Article, contentDescription = null, modifier = Modifier.size(16.dp))
                                 val tabLabel = when {
-                                    currentArticle != null -> "Artículos (${currentArticle.chunks.size} Chunks)"
+                                    currentArticle != null -> "Leer artículo"
                                     else -> "Artículos (${currentLaw.articlesCount})"
                                 }
                                 Text(tabLabel, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -724,17 +732,6 @@ fun ChatRagScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = LexiaPrimary
                                 )
-                                Surface(
-                                    shape = CircleShape,
-                                    color = LexiaSurfaceContainerHighest
-                                ) {
-                                    Text(
-                                        text = "RAG Pipeline FAISS",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = LexiaPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
                                 Text(
                                     text = message.timestamp,
                                     style = MaterialTheme.typography.labelSmall,
@@ -773,7 +770,7 @@ fun ChatRagScreen(
                                                     ?: currentLawArticles.firstOrNull { it.articleNumber.equals(cit.articleTitle, ignoreCase = true) || cit.articleTitle.contains(it.articleNumber, ignoreCase = true) }
                                                     ?: currentArticle
                                                 if (art != null) {
-                                                    inspectedArticle = art
+                                                    onOpenArticle(art.id, "")
                                                 } else {
                                                     selectedTab = 1
                                                 }
@@ -781,13 +778,23 @@ fun ChatRagScreen(
                                             onPrintPdf = {
                                                 val art = cit.articleId?.let { LegalArticlesRepository.getArticleById(it) }
                                                     ?: currentArticle
-                                                val dictamen = LegalArticlesRepository.buildDictamen(
-                                                    articleId = art?.id,
-                                                    groupName = null,
-                                                    lawId = art?.lawId ?: selectedLawId
-                                                )
-                                                val pdfFile = PdfGeneratorHelper.generateDictamenPdf(context, dictamen)
-                                                PdfGeneratorHelper.printPdf(context, pdfFile, dictamen.title)
+                                                if (art != null) {
+                                                    ArticlePrintHelper.print(
+                                                        context = context,
+                                                        article = art,
+                                                        aiText = message.text,
+                                                        aiModelLabel = message.senderName,
+                                                        content = ArticlePrintHelper.PrintContent.BOTH
+                                                    )
+                                                } else {
+                                                    ArticlePrintHelper.printAiResponse(
+                                                        context = context,
+                                                        lawTitle = currentLaw.title,
+                                                        question = "",
+                                                        aiText = message.text,
+                                                        aiModelLabel = message.senderName
+                                                    )
+                                                }
                                             }
                                         )
                                     }
@@ -816,7 +823,7 @@ fun ChatRagScreen(
                                             ) {
                                                 additionalArticles.forEach { refArt ->
                                                     OutlinedButton(
-                                                        onClick = { inspectedArticle = refArt },
+                                                        onClick = { onOpenArticle(refArt.id, "") },
                                                         shape = RoundedCornerShape(8.dp),
                                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                                         modifier = Modifier.height(30.dp),
@@ -910,7 +917,7 @@ fun ChatRagScreen(
                                         }
                                     }
 
-                                    // Quick actions: Copiar respuesta y Dictamen PDF
+                                    // Quick actions: Copiar, Imprimir opinión IA y Dictamen PDF
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.End,
@@ -928,6 +935,30 @@ fun ChatRagScreen(
                                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp), tint = LexiaSecondary)
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text("Copiar", style = MaterialTheme.typography.labelSmall, color = LexiaSecondary)
+                                        }
+
+                                        Spacer(modifier = Modifier.width(6.dp))
+
+                                        OutlinedButton(
+                                            onClick = {
+                                                val cited = message.citation?.articleId?.let { LegalArticlesRepository.getArticleById(it) }
+                                                    ?: currentArticle
+                                                ArticlePrintHelper.printAiResponse(
+                                                    context = context,
+                                                    lawTitle = currentLaw.title,
+                                                    question = "",
+                                                    aiText = message.text,
+                                                    aiModelLabel = message.senderName,
+                                                    citedArticle = cited
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.height(28.dp)
+                                        ) {
+                                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(13.dp), tint = LexiaPrimary)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Imprimir", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = LexiaPrimary)
                                         }
 
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -1553,14 +1584,20 @@ fun ChatRagScreen(
                 ) {
                     val inputPlaceholder = when {
                         isRecording -> if (currentRecognizedVoiceText.isNotBlank()) "🎙️ \"$currentRecognizedVoiceText\"" else "🎙️ Escuchando (${recordingSeconds}s)..."
-                        currentArticle != null -> "Pregunta sobre ${currentArticle.articleNumber}..."
+                        currentArticle != null -> "Escribe o dicta tu pregunta sobre ${currentArticle.articleNumber}..."
                         selectedGroupName != null -> "Pregunta sobre $selectedGroupName..."
-                        else -> "Pregunta sobre la Constitución en general..."
+                        else -> "Escribe o dicta tu pregunta sobre ${currentLaw.shortName}..."
                     }
 
                     OutlinedTextField(
                         value = queryText,
-                        onValueChange = { queryText = it },
+                        onValueChange = {
+                            queryText = it
+                            if (it.isBlank()) {
+                                pendingIsVoice = false
+                                pendingVoiceFile = null
+                            }
+                        },
                         placeholder = {
                             Text(
                                 text = inputPlaceholder,
@@ -2146,7 +2183,7 @@ fun ChatRagScreen(
                                     }
 
                                     Text(
-                                        text = model.shortBadge,
+                                        text = listOf(model.costLabel, model.shortBadge).filter { it.isNotBlank() }.joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = LexiaOutline
